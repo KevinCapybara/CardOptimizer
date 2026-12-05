@@ -1,0 +1,292 @@
+{
+  "catalog_version": "test-mini-1",
+  "popularity_proxy": "Fictional five-card fixture for scoring tests. Not a real ranking.",
+  "cards": [
+    {
+      "id": "card_a",
+      "issuer": "Fixture A",
+      "product_name": "Card A",
+      "market": "US",
+      "reward_currency": "cash_back",
+      "point_value_usd": "1.00",
+      "sources": [
+        {
+          "id": "src_a",
+          "url": "https://example.com/a",
+          "title": "Card A terms",
+          "section": "Earn",
+          "accessed_on": "2026-12-04",
+          "effective_on": null,
+          "status": "fixture"
+        }
+      ],
+      "rules": [
+        {
+          "id": "a_base_2",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.02"},
+          "categories": [],
+          "channel": "any",
+          "exclusions": [],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_a"],
+          "demo_assumption": null
+        },
+        {
+          "id": "a_dining_3",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.03"},
+          "categories": ["dining"],
+          "channel": "any",
+          "exclusions": [],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_a"],
+          "demo_assumption": null
+        },
+        {
+          "id": "a_credit_10",
+          "kind": "credit",
+          "credit_amount_usd": "10",
+          "categories": ["general_retail"],
+          "channel": "any",
+          "exclusions": [],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "credit",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_a"],
+          "demo_assumption": "Demo credit assumed available."
+        }
+      ]
+    },
+    {
+      "id": "card_b",
+      "issuer": "Fixture B",
+      "product_name": "Card B",
+      "market": "US",
+      "reward_currency": "cash_back",
+      "point_value_usd": "1.00",
+      "sources": [
+        {
+          "id": "src_b",
+          "url": "https://example.com/b",
+          "title": "Card B terms",
+          "section": "Earn",
+          "accessed_on": "2026-12-04",
+          "effective_on": null,
+          "status": "fixture"
+        }
+      ],
+      "rules": [
+        {
+          "id": "b_base_5",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.05"},
+          "categories": [],
+          "channel": "any",
+          "exclusions": [],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_b"],
+          "demo_assumption": null
+        },
+        {
+          "id": "b_dining_credit_20",
+          "kind": "credit",
+          "credit_amount_usd": "20",
+          "categories": ["dining"],
+          "channel": "any",
+          "exclusions": [],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "credit",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_b"],
+          "demo_assumption": null
+        }
+      ]
+    },
+    {
+      "id": "card_c",
+      "issuer": "Fixture C",
+      "product_name": "Card C",
+      "market": "US",
+      "reward_currency": "points",
+      "point_value_usd": "0.01",
+      "sources": [
+        {
+          "id": "src_c",
+          "url": "https://example.com/c",
+          "title": "Card C terms",
+          "section": "Earn",
+          "accessed_on": "2026-12-04",
+          "effective_on": null,
+          "status": "fixture"
+        }
+      ],
+      "rules": [
+        {
+          "id": "c_base_3x",
+          "kind": "earn",
+          "reward_rate": {"unit": "points_per_usd", "value": "3"},
+          "categories": [],
+          "channel": "any",
+          "exclusions": [],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_c"],
+          "demo_assumption": "0.01 USD per point demo assumption."
+        },
+        {
+          "id": "c_expired_10x",
+          "kind": "earn",
+          "reward_rate": {"unit": "points_per_usd", "value": "10"},
+          "categories": [],
+          "channel": "any",
+          "exclusions": [],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "earn",
+          "effective_period": {"start": "2020-01-01", "end": "2020-12-31"},
+          "source_ids": ["src_c"],
+          "demo_assumption": null
+        }
+      ]
+    },
+    {
+      "id": "card_d",
+      "issuer": "Fixture D",
+      "product_name": "Card D",
+      "market": "US",
+      "reward_currency": "cash_back",
+      "point_value_usd": "1.00",
+      "sources": [
+        {
+          "id": "src_d",
+          "url": "https://example.com/d",
+          "title": "Card D terms",
+          "section": "Earn",
+          "accessed_on": "2026-12-04",
+          "effective_on": null,
+          "status": "fixture"
+        }
+      ],
+      "rules": [
+        {
+          "id": "d_base_1",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.01"},
+          "categories": [],
+          "channel": "any",
+          "exclusions": [],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_d"],
+          "demo_assumption": null
+        },
+        {
+          "id": "d_onlymart_8",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.08"},
+          "categories": [],
+          "merchants": ["OnlyMart"],
+          "channel": "any",
+          "exclusions": [],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_d"],
+          "demo_assumption": null
+        }
+      ]
+    },
+    {
+      "id": "card_e",
+      "issuer": "Fixture E",
+      "product_name": "Card E",
+      "market": "US",
+      "reward_currency": "cash_back",
+      "point_value_usd": "1.00",
+      "sources": [
+        {
+          "id": "src_e",
+          "url": "https://example.com/e",
+          "title": "Card E terms",
+          "section": "Earn",
+          "accessed_on": "2026-12-04",
+          "effective_on": null,
+          "status": "fixture"
+        }
+      ],
+      "rules": [
+        {
+          "id": "e_base_0_5",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.005"},
+          "categories": [],
+          "channel": "any",
+          "exclusions": [],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_e"],
+          "demo_assumption": null
+        },
+        {
+          "id": "e_gas_1",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.01"},
+          "categories": ["gas"],
+          "channel": "any",
+          "exclusions": [],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_e"],
+          "demo_assumption": null
+        },
+        {
+          "id": "e_gas_2",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.02"},
+          "categories": ["gas"],
+          "channel": "any",
+          "exclusions": [],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_e"],
+          "demo_assumption": null
+        }
+      ]
+    }
+  ]
+}

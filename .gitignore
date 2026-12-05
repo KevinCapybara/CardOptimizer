@@ -3,6 +3,13 @@
 .env.*
 !.env.example
 
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+pytest-cache-files-*/
+
 # Editor and operating system files
 .vscode/
 .idea/

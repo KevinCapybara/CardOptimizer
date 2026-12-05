@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CardOptimizer</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="header">
+    <h1>CardOptimizer</h1>
+    <div id="add-slot">
+      <button type="button" id="add-card">Add credit card</button>
+    </div>
+  </header>
+
+  <p class="page-block">
+    <span class="kicker">Current page</span>
+    <span id="page-label">Current tab</span>
+  </p>
+  <p id="analyzed" class="analyzed" hidden></p>
+
+  <div class="status-row">
+    <span id="spinner" class="spinner" hidden aria-hidden="true"></span>
+    <p id="status" aria-live="polite"></p>
+  </div>
+  <p id="error" class="error" role="alert" hidden></p>
+
+  <section id="results" hidden></section>
+
+  <section id="manual" hidden>
+    <h2>Purchase details</h2>
+    <p id="currency-note" class="note" hidden></p>
+    <label for="merchant">Merchant
+      <input id="merchant" type="text" autocomplete="off">
+    </label>
+    <label for="category">Category
+      <select id="category">
+        <option value="">Select a category</option>
+        <option value="grocery">Grocery</option>
+        <option value="dining">Dining</option>
+        <option value="gas">Gas</option>
+        <option value="travel">Travel</option>
+        <option value="transit">Transit</option>
+        <option value="drugstore">Drugstore</option>
+        <option value="online_retail">Online retail</option>
+        <option value="wholesale_club">Wholesale club</option>
+        <option value="general_retail">General retail</option>
+        <option value="other">Other</option>
+      </select>
+    </label>
+    <label for="amount">Amount (USD)
+      <input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+    </label>
+    <label for="currency">Currency
+      <select id="currency">
+        <option value="">Select</option>
+        <option value="USD">USD</option>
+      </select>
+    </label>
+  </section>
+
+  <p id="catalog-msg" class="note" hidden>Catalog unavailable</p>
+  <button type="button" id="view-all" hidden aria-expanded="false">View all 5 cards</button>
+  <section id="catalog" aria-label="Cards">
+    <div id="card-list"></div>
+  </section>
+
+  <details id="settings">
+    <summary>Settings</summary>
+    <label for="api-base">API base
+      <input id="api-base" type="url" spellcheck="false" autocomplete="off" value="http://127.0.0.1:8765">
+    </label>
+    <label for="api-token">API token
+      <input id="api-token" type="password" autocomplete="off">
+    </label>
+    <button type="button" id="save-settings">Save</button>
+    <p id="settings-saved" class="note"></p>
+    <p id="settings-note" class="note"></p>
+    <div class="allow-row">
+      <button type="button" id="allow-site">Allow this site</button>
+      <p class="note">Grants this extension access to the current http or https site only, so Run can read that page. Other sites stay blocked.</p>
+    </div>
+    <p id="permission-note" class="note" hidden></p>
+  </details>
+
+  <div class="run-bar">
+    <button type="button" id="run">Run</button>
+  </div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

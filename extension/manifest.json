@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "CardOptimizer",
+  "version": "0.1.0",
+  "description": "Recommend two credit cards for the page you are on.",
+  "action": {
+    "default_title": "CardOptimizer"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "permissions": ["sidePanel", "scripting", "activeTab", "storage"],
+  "host_permissions": ["http://127.0.0.1/*", "https://127.0.0.1/*"]
+}

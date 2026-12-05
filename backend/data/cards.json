@@ -1,0 +1,362 @@
+{
+  "catalog_version": "2026-12-04.5card.1",
+  "popularity_proxy": "Not an official nationwide ranking. This five-card demo set is a popularity proxy based on issuer scale (JPMorgan Chase, American Express, Citi, and Wells Fargo), mainstream US consumer availability, and category coverage: grocery (Blue Cash Preferred US supermarkets only), dining (Freedom Unlimited and Sapphire Preferred), gas and travel (Sapphire Preferred), and flat-rate general spend (Freedom Unlimited 1.5%, Double Cash 2%, Active Cash 2%). Wholesale clubs and superstores are not tagged as grocery.",
+  "cards": [
+    {
+      "id": "chase_freedom_unlimited",
+      "issuer": "Chase",
+      "product_name": "Chase Freedom Unlimited",
+      "market": "US",
+      "reward_currency": "cash_back",
+      "point_value_usd": "1.00",
+      "sources": [
+        {
+          "id": "src_cfu_offer",
+          "url": "https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited",
+          "title": "Chase Freedom Unlimited Credit Card | Chase.com",
+          "section": "Offer Details, Earning in the Rewards Program: 1.5% Cash Back for each $1 spent; 3% Cash Back rewards total on drugstores and dining at restaurants including takeout and eligible delivery services; 5% Cash Back rewards total on purchases through Chase Travel.",
+          "accessed_on": "2026-12-04",
+          "effective_on": null,
+          "status": "verified"
+        }
+      ],
+      "rules": [
+        {
+          "id": "cfu_base_1_5",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.015"},
+          "categories": [],
+          "channel": "any",
+          "exclusions": ["Balance transfers, cash advances, cash-like transactions, fees, and interest do not earn rewards."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_cfu_offer"],
+          "demo_assumption": null
+        },
+        {
+          "id": "cfu_dining_3",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.03"},
+          "categories": ["dining"],
+          "channel": "any",
+          "exclusions": ["Restaurants, including takeout and eligible delivery services. Total rate, not an add-on to the 1.5% base."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_cfu_offer"],
+          "demo_assumption": null
+        },
+        {
+          "id": "cfu_drugstore_3",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.03"},
+          "categories": ["drugstore"],
+          "channel": "any",
+          "exclusions": ["Total rate, not an add-on to the 1.5% base."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_cfu_offer"],
+          "demo_assumption": null
+        },
+        {
+          "id": "cfu_chase_travel_5",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.05"},
+          "categories": ["travel"],
+          "merchants": ["Chase Travel"],
+          "channel": "online",
+          "exclusions": ["Does not apply to travel bought outside Chase Travel. Total rate, not an add-on to the 1.5% base."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_cfu_offer"],
+          "demo_assumption": null
+        }
+      ]
+    },
+    {
+      "id": "chase_sapphire_preferred",
+      "issuer": "Chase",
+      "product_name": "Chase Sapphire Preferred",
+      "market": "US",
+      "reward_currency": "ultimate_rewards",
+      "point_value_usd": "0.01",
+      "sources": [
+        {
+          "id": "src_csp_offer",
+          "url": "https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred",
+          "title": "Chase Sapphire Preferred Credit Card | Chase.com",
+          "section": "Offer Details, Earning in the Rewards Program: 5X on Chase Travel; 3X on gas stations, EV charging, dining, top streaming, and online grocery excluding Target, Walmart, and wholesale clubs; 2X on other travel; 1X on all other purchases. Redemption values vary.",
+          "accessed_on": "2026-12-04",
+          "effective_on": null,
+          "status": "verified"
+        }
+      ],
+      "rules": [
+        {
+          "id": "csp_base_1x",
+          "kind": "earn",
+          "reward_rate": {"unit": "points_per_usd", "value": "1"},
+          "categories": [],
+          "channel": "any",
+          "exclusions": ["Balance transfers, cash advances, cash-like transactions, fees, and interest do not earn points."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_csp_offer"],
+          "demo_assumption": "Chase Ultimate Rewards 0.01 cash-equivalent demo assumption; not a stated cardholder redemption rate."
+        },
+        {
+          "id": "csp_dining_3x",
+          "kind": "earn",
+          "reward_rate": {"unit": "points_per_usd", "value": "3"},
+          "categories": ["dining"],
+          "channel": "any",
+          "exclusions": ["Dining at restaurants, including takeout and eligible delivery services."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_csp_offer"],
+          "demo_assumption": "Chase Ultimate Rewards 0.01 cash-equivalent demo assumption; not a stated cardholder redemption rate."
+        },
+        {
+          "id": "csp_gas_3x",
+          "kind": "earn",
+          "reward_rate": {"unit": "points_per_usd", "value": "3"},
+          "categories": ["gas"],
+          "channel": "any",
+          "exclusions": ["Gas stations. EV charging is also stated at 3X but is not mapped to a separate category."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_csp_offer"],
+          "demo_assumption": "Chase Ultimate Rewards 0.01 cash-equivalent demo assumption; not a stated cardholder redemption rate."
+        },
+        {
+          "id": "csp_online_grocery_3x",
+          "kind": "earn",
+          "reward_rate": {"unit": "points_per_usd", "value": "3"},
+          "categories": ["grocery"],
+          "channel": "online",
+          "exclusions": ["Online grocery only. Excludes Target, Walmart, and wholesale clubs. In-store grocery is not included."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_csp_offer"],
+          "demo_assumption": "Chase Ultimate Rewards 0.01 cash-equivalent demo assumption; not a stated cardholder redemption rate."
+        },
+        {
+          "id": "csp_travel_2x",
+          "kind": "earn",
+          "reward_rate": {"unit": "points_per_usd", "value": "2"},
+          "categories": ["travel"],
+          "channel": "any",
+          "exclusions": ["Other travel. Purchases through Chase Travel that earn 5X are a separate rule."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_csp_offer"],
+          "demo_assumption": "Chase Ultimate Rewards 0.01 cash-equivalent demo assumption; not a stated cardholder redemption rate."
+        },
+        {
+          "id": "csp_chase_travel_5x",
+          "kind": "earn",
+          "reward_rate": {"unit": "points_per_usd", "value": "5"},
+          "categories": ["travel"],
+          "merchants": ["Chase Travel"],
+          "channel": "online",
+          "exclusions": ["Chase Travel only. FROSCH by Chase Travel, Valerie Wilson Travel by Chase Travel, and Frosch International Travel LLC do not earn 5X."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_csp_offer"],
+          "demo_assumption": "Chase Ultimate Rewards 0.01 cash-equivalent demo assumption; not a stated cardholder redemption rate."
+        }
+      ]
+    },
+    {
+      "id": "amex_blue_cash_preferred",
+      "issuer": "American Express",
+      "product_name": "American Express Blue Cash Preferred",
+      "market": "US",
+      "reward_currency": "cash_back",
+      "point_value_usd": "1.00",
+      "sources": [
+        {
+          "id": "src_bcp_product",
+          "url": "https://www.americanexpress.com/us/credit-cards/card/blue-cash-preferred/",
+          "title": "Blue Cash Preferred Card | American Express",
+          "section": "FAQ, What are the benefits: 6% at U.S. supermarkets on up to $6,000 per year then 1%; 3% at U.S. gas stations; 3% on transit; 1% on other eligible purchases.",
+          "accessed_on": "2026-12-04",
+          "effective_on": null,
+          "status": "verified"
+        },
+        {
+          "id": "src_bcp_cma",
+          "url": "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q1-pdf-cmas/cps-lending/blue-cash-preferred-03-31-2026.pdf",
+          "title": "Blue Cash Preferred Card Member Agreement",
+          "section": "Supplement, How you earn reward dollars, as of 03/31/2026: 6% on the first $6,000 at U.S. supermarkets; superstores, convenience stores, warehouse clubs, and meal-kit delivery services are not supermarkets; 3% U.S. gas stations; 3% transit; 1% other eligible purchases.",
+          "accessed_on": "2026-12-04",
+          "effective_on": "2026-03-31",
+          "status": "verified"
+        }
+      ],
+      "rules": [
+        {
+          "id": "bcp_base_1",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.01"},
+          "categories": [],
+          "channel": "any",
+          "exclusions": ["Fees, interest, balance transfers, cash advances, cash equivalents, gift cards, and person-to-person transactions do not earn Reward Dollars."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": "2026-03-31", "end": null},
+          "source_ids": ["src_bcp_product", "src_bcp_cma"],
+          "demo_assumption": null
+        },
+        {
+          "id": "bcp_grocery_6",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.06"},
+          "categories": ["grocery"],
+          "channel": "any",
+          "exclusions": ["U.S. supermarkets only. Superstores, convenience stores, warehouse clubs, and meal-kit delivery services are not supermarkets. After the cap, the 1% base applies."],
+          "cap": {"amount_usd": "6000", "cadence": "calendar_year"},
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": "2026-03-31", "end": null},
+          "source_ids": ["src_bcp_product", "src_bcp_cma"],
+          "demo_assumption": null
+        },
+        {
+          "id": "bcp_gas_3",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.03"},
+          "categories": ["gas"],
+          "channel": "any",
+          "exclusions": ["U.S. gas stations. Superstores, supermarkets, and warehouse clubs that sell gasoline are not gas stations."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": "2026-03-31", "end": null},
+          "source_ids": ["src_bcp_product", "src_bcp_cma"],
+          "demo_assumption": null
+        },
+        {
+          "id": "bcp_transit_3",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.03"},
+          "categories": ["transit"],
+          "channel": "any",
+          "exclusions": ["Trains, taxicabs, rideshare, ferries, tolls, parking, buses, and subways. Airfare, car rentals, and cruises are not transit."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": "2026-03-31", "end": null},
+          "source_ids": ["src_bcp_product", "src_bcp_cma"],
+          "demo_assumption": null
+        }
+      ]
+    },
+    {
+      "id": "citi_double_cash",
+      "issuer": "Citi",
+      "product_name": "Citi Double Cash",
+      "market": "US",
+      "reward_currency": "cash_back",
+      "point_value_usd": "1.00",
+      "sources": [
+        {
+          "id": "src_cdc_product",
+          "url": "https://www.citi.com/credit-cards/citi-double-cash-credit-card",
+          "title": "Citi Double Cash Credit Card | Citi.com",
+          "section": "Unlimited 2% cash back on purchases: 1% when you buy plus an additional 1% as you pay. Cash back is ThankYou Points; 10,000 points equal $100 as a statement credit, direct deposit, or check. Balance transfers do not earn cash back.",
+          "accessed_on": "2026-12-04",
+          "effective_on": null,
+          "status": "verified"
+        }
+      ],
+      "rules": [
+        {
+          "id": "cdc_base_2",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.02"},
+          "categories": [],
+          "channel": "any",
+          "exclusions": ["Headline 2% is 1% on purchases plus 1% when that purchase balance is paid. Balance transfers do not earn cash back. Citi Travel portal bonus omitted because it is not a general travel rate."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_cdc_product"],
+          "demo_assumption": null
+        }
+      ]
+    },
+    {
+      "id": "wells_fargo_active_cash",
+      "issuer": "Wells Fargo",
+      "product_name": "Wells Fargo Active Cash",
+      "market": "US",
+      "reward_currency": "cash_back",
+      "point_value_usd": "1.00",
+      "sources": [
+        {
+          "id": "src_wfac_product",
+          "url": "https://creditcards.wellsfargo.com/active-cash-credit-card/",
+          "title": "Cash Back Credit Card - Active Cash Visa Card | Wells Fargo",
+          "section": "Cash rewards that are easy to earn and use, and Footnote 2: 2% cash rewards for every $1 spent in net purchases. No activation and no categories.",
+          "accessed_on": "2026-12-04",
+          "effective_on": null,
+          "status": "verified"
+        }
+      ],
+      "rules": [
+        {
+          "id": "wfac_base_2",
+          "kind": "earn",
+          "reward_rate": {"unit": "usd_per_usd", "value": "0.02"},
+          "categories": [],
+          "channel": "any",
+          "exclusions": ["Cash advances, cash equivalents, balance transfers, fees, interest, and gambling transactions do not earn cash rewards."],
+          "cap": null,
+          "activation_required": false,
+          "enrollment_required": false,
+          "stacking_group": "primary_earn",
+          "effective_period": {"start": null, "end": null},
+          "source_ids": ["src_wfac_product"],
+          "demo_assumption": null
+        }
+      ]
+    }
+  ]
+}
