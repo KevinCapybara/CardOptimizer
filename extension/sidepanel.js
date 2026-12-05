@@ -1,5 +1,6 @@
 (() => {
-  const DEFAULT_BASE = "http://127.0.0.1:8765";
+  const LOCAL_API = "http://127.0.0.1:8765";
+  const MAX_SCREENSHOT_EDGE = 768;
   const CATEGORIES = new Set([
     "grocery", "dining", "gas", "travel", "transit", "drugstore",
     "online_retail", "wholesale_club", "general_retail", "other"
@@ -20,10 +21,10 @@
 
   const addSlot = document.getElementById("add-slot");
   const addBtn = document.getElementById("add-card");
-  const pageLabel = document.getElementById("page-label");
   const analyzed = document.getElementById("analyzed");
   const spinner = document.getElementById("spinner");
   const statusEl = document.getElementById("status");
+  const elapsedEl = document.getElementById("elapsed");
   const errorEl = document.getElementById("error");
   const results = document.getElementById("results");
   const manual = document.getElementById("manual");
@@ -31,87 +32,14 @@
   const merchantInput = document.getElementById("merchant");
   const categoryInput = document.getElementById("category");
   const amountInput = document.getElementById("amount");
-  const currencyInput = document.getElementById("currency");
+  const itemInput = document.getElementById("item");
+  const useDetailsBtn = document.getElementById("use-details");
   const viewAll = document.getElementById("view-all");
   const catalog = document.getElementById("catalog");
-  const cardList = document.getElementById("card-list");
-  const apiBaseInput = document.getElementById("api-base");
-  const apiTokenInput = document.getElementById("api-token");
-  const saveBtn = document.getElementById("save-settings");
-  const settingsSaved = document.getElementById("settings-saved");
-  const settingsNote = document.getElementById("settings-note");
-  const allowBtn = document.getElementById("allow-site");
-  const permissionNote = document.getElementById("permission-note");
   const runBtn = document.getElementById("run");
 
-  const state = {
-    gen: 0,
-    ctrl: null,
-    hadResult: false,
-    pageKey: "",
-    tabUrl: "",
-    edited: blankEdited()
-  };
-
-  function blankEdited() {
-    return { merchant: false, category: false, amount: false, currency: false };
-  }
-
-  function clip(value, max) {
-    if (value == null) return "";
-    const text = String(value).replace(/\s+/g, " ").trim();
-    return text.length > max ? text.slice(0, max) : text;
-  }
-
-  function stripUrl(url) {
-    if (!url || typeof url !== "string") return "";
-    try {
-      const parsed = new URL(url);
-      return parsed.origin + parsed.pathname;
-    } catch (err) {
-      return url.split("#")[0].split("?")[0].slice(0, 300);
-    }
-  }
-
-  function httpUrl(url) {
-    if (!url || typeof url !== "string") return "";
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
-      return parsed.origin + parsed.pathname;
-    } catch (err) {
-      return "";
-    }
-  }
-
-  function pageKey(url) {
-    return httpUrl(url) || stripUrl(url);
-  }
-
-  function cleanBase(value) {
-    try {
-      const parsed = new URL(String(value || "").trim());
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
-      const path = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/$/, "");
-      return parsed.origin + path;
-    } catch (err) {
-      return "";
-    }
-  }
-
-  function currentApi() {
-    return {
-      base: cleanBase(apiBaseInput.value) || DEFAULT_BASE,
-      token: apiTokenInput.value.trim()
-    };
-  }
-
-  function authHeaders(token, json) {
-    const headers = {};
-    if (json) headers["Content-Type"] = "application/json";
-    if (token) headers.Authorization = "Bearer " + token;
-    return headers;
-  }
+  let controller = null;
+  let activeTabId = null;
 
   function setStatus(text) {
     statusEl.textContent = text || "";
@@ -129,203 +57,29 @@
 
   function setBusy(busy) {
     runBtn.disabled = busy;
+    useDetailsBtn.disabled = busy;
     spinner.hidden = !busy;
-    if (!busy) setRunLabel();
   }
 
-  function setRunLabel() {
-    runBtn.textContent = state.hadResult ? "Run again" : "Run";
+  function showPurchase(context) {
+    const category = [...categoryInput.options].find((option) => option.value === context.category);
+    analyzed.textContent = [
+      context.item,
+      context.merchant,
+      context.amount_usd == null ? "" : "$" + context.amount_usd,
+      category && category.textContent
+    ].filter(Boolean).join(" · ");
+    analyzed.hidden = !analyzed.textContent;
   }
 
-  function setAnalyzed(name, hostname) {
-    const merchant = clip(name, 200);
-    const host = clip(hostname, 253);
-    if (merchant) {
-      analyzed.hidden = false;
-      analyzed.textContent = "Analyzed merchant: " + merchant;
-      return;
-    }
-    if (host) {
-      analyzed.hidden = false;
-      analyzed.textContent = "Analyzed page: " + host;
-    }
-  }
-
-  function setPageLabel(title, url) {
-    const clean = url ? stripUrl(url) : "";
-    const key = url ? pageKey(url) : "";
-    if (key) {
-      if (state.pageKey && key !== state.pageKey) clearEdits();
-      state.pageKey = key;
-      state.tabUrl = url;
-    }
-    const titleClean = clip(title, 180);
-    pageLabel.replaceChildren();
-    if (!titleClean && !clean) {
-      pageLabel.textContent = "Current tab";
-      return;
-    }
-    if (titleClean) {
-      const titleNode = document.createElement("span");
-      titleNode.textContent = titleClean;
-      pageLabel.appendChild(titleNode);
-    }
-    if (clean) {
-      const urlNode = document.createElement("span");
-      urlNode.className = "url";
-      urlNode.textContent = clean;
-      pageLabel.appendChild(urlNode);
-    }
-  }
-
-  async function refreshLabel() {
-    try {
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      const tab = tabs && tabs[0];
-      if (!tab) {
-        setPageLabel("", "");
-        return;
-      }
-      setPageLabel(tab.title, tab.url);
-    } catch (err) {
-      setPageLabel("", "");
-    }
-  }
-
-  function clearEdits() {
-    state.edited = blankEdited();
-    merchantInput.value = "";
-    categoryInput.value = "";
-    amountInput.value = "";
-    currencyInput.value = "";
-    currencyNote.hidden = true;
-    currencyNote.textContent = "";
-    manual.hidden = true;
-  }
-
-  function snapshot() {
-    return {
-      key: state.pageKey,
-      edited: Object.assign({}, state.edited),
-      merchant: merchantInput.value,
-      category: categoryInput.value,
-      amount: amountInput.value,
-      currency: currencyInput.value
-    };
-  }
-
-  function parseUserAmount(raw) {
-    const text = String(raw || "").trim();
-    if (text === "") return { ok: true, value: null };
-    if (!/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(text)) return { ok: false, value: null };
-    return { ok: true, value: text };
-  }
-
-  function evidenceAmount(value) {
-    if (value == null || value === "") return null;
-    if (typeof value === "number") {
-      if (!Number.isFinite(value) || value <= 0) return null;
-      return String(value);
-    }
-    const text = String(value).trim();
-    if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
-    if (Number(text) <= 0) return null;
-    return text;
-  }
-
-  function normCurrency(value) {
-    const text = clip(value, 8).toUpperCase();
-    return /^[A-Z]{3}$/.test(text) ? text : null;
-  }
-
-  function evidenceFrom(raw, tab) {
-    const src = raw && typeof raw === "object" ? raw : {};
-    const pageUrl = httpUrl(src.page_url || (tab && tab.url) || "");
-    let hostname = clip(src.hostname, 253);
-    if (!hostname && pageUrl) {
-      try { hostname = new URL(pageUrl).hostname; } catch (err) { hostname = ""; }
-    }
-    return {
-      page_url: pageUrl,
-      hostname: hostname,
-      title: clip(src.title || (tab && tab.title) || "", 300),
-      merchant_hint: clip(src.merchant_hint, 200),
-      item_hint: clip(src.item_hint, 200),
-      category_hint: clip(src.category_hint, 80),
-      amount: evidenceAmount(src.amount),
-      currency: normCurrency(src.currency)
-    };
-  }
-
-  function showManual(prefill, currencyProblem) {
+  function showManual(fields, message) {
+    merchantInput.value = fields.merchant || "";
+    itemInput.value = fields.item || "";
+    categoryInput.value = CATEGORIES.has(fields.category) ? fields.category : "";
+    amountInput.value = fields.currency === "USD" ? (fields.amount || "") : "";
+    currencyNote.hidden = !message;
+    currencyNote.textContent = message;
     manual.hidden = false;
-    if (prefill) {
-      if (!state.edited.merchant && !merchantInput.value && prefill.merchant) {
-        merchantInput.value = clip(prefill.merchant, 200);
-      }
-      if (!state.edited.category && !categoryInput.value && CATEGORIES.has(prefill.category)) {
-        categoryInput.value = prefill.category;
-      }
-      if (!currencyProblem && !state.edited.amount && !amountInput.value && prefill.amount) {
-        amountInput.value = String(prefill.amount);
-      }
-      if (!currencyProblem && !state.edited.currency && prefill.currency === "USD") {
-        currencyInput.value = "USD";
-      }
-    }
-    if (currencyProblem) {
-      currencyNote.hidden = false;
-      currencyNote.textContent = "This page is priced in " + currencyProblem + ". Enter the amount in USD.";
-      if (!state.edited.currency) currencyInput.value = "";
-    } else {
-      currencyNote.hidden = true;
-      currencyNote.textContent = "";
-    }
-  }
-
-  function cardArray(data) {
-    if (Array.isArray(data)) return data;
-    if (!data || typeof data !== "object") return null;
-    const keys = ["cards", "items", "data", "summaries"];
-    for (let i = 0; i < keys.length; i += 1) {
-      if (Array.isArray(data[keys[i]])) return data[keys[i]];
-    }
-    return null;
-  }
-
-  function cardName(card) {
-    return clip(card.product_name || card.name || card.title || card.card_id || card.id || "Card", 200);
-  }
-
-  function renderCards(cards) {
-    cardList.replaceChildren();
-    const groups = new Map();
-    cards.forEach((card) => {
-      if (!card || typeof card !== "object") return;
-      const issuer = clip(card.issuer || card.issuer_name || "", 80) || "Cards";
-      if (!groups.has(issuer)) groups.set(issuer, []);
-      groups.get(issuer).push(card);
-    });
-    groups.forEach((items, issuer) => {
-      const group = document.createElement("section");
-      if (issuer !== "Cards") {
-        const heading = document.createElement("h3");
-        heading.textContent = issuer;
-        group.appendChild(heading);
-      }
-      const list = document.createElement("ul");
-      items.forEach((card) => {
-        const item = document.createElement("li");
-        item.textContent = cardName(card);
-        list.appendChild(item);
-      });
-      group.appendChild(list);
-      cardList.appendChild(group);
-    });
-  }
-
-  function loadCatalog() {
-    // Demo list is hardcoded in the panel. Do not fetch /v1/cards or clear it.
   }
 
   function plain(value) {
@@ -485,7 +239,7 @@
     return article;
   }
 
-  function renderSuccess(body, evidence) {
+  function renderSuccess(body) {
     const evaluations = Array.isArray(body.evaluations) ? body.evaluations : [];
     const recs = Array.isArray(body.recommendations) ? body.recommendations : [];
     const ordered = [];
@@ -505,209 +259,166 @@
     results.classList.remove("fade");
     void results.offsetWidth;
     results.classList.add("fade");
-    state.hadResult = true;
-    setRunLabel();
-    setAnalyzed(evidence.merchant_hint, evidence.hostname);
+    runBtn.textContent = "Run again";
+    showPurchase(body.normalized_context);
     setError("");
     setStatus("Recommendations ready.");
     manual.hidden = true;
     catalog.hidden = false;
   }
 
-  function errorMessage(res, body) {
-    if (body && typeof body.message === "string" && body.message.trim()) return body.message.trim();
-    if (res.status === 401) return "The API token was rejected.";
-    if (res.status === 503) return "The catalog is unavailable.";
-    return "The request failed (" + res.status + "). Try again.";
+  async function postJson(path, data, signal) {
+    let response;
+    try {
+      response = await fetch(LOCAL_API + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        signal,
+        redirect: "error"
+      });
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw new Error("CardOptimizer’s local backend is unreachable. Start scripts/start-backend.ps1 and try again.");
+    }
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body) {
+      throw new Error(body?.message || "The local backend returned an unexpected response. Restart scripts/start-backend.ps1 and try again.");
+    }
+    return body;
   }
 
-  function handleNeedsInput(info, evidence) {
-    const ctx = info && info.normalized_context && typeof info.normalized_context === "object"
-      ? info.normalized_context
-      : {};
-    const problem = evidence.currency && evidence.currency !== "USD" ? evidence.currency : "";
-    showManual({
-      merchant: ctx.merchant || evidence.merchant_hint || "",
-      category: ctx.category || evidence.category_hint || "",
-      amount: ctx.amount_usd || ctx.amount || evidence.amount || "",
-      currency: "USD"
-    }, problem || null);
-    const missing = Array.isArray(info.missing_fields)
-      ? info.missing_fields.filter((field) => typeof field === "string")
-      : [];
-    const message = info && typeof info.message === "string" && info.message.trim()
-      ? info.message.trim()
-      : "More detail is needed before the cards can be compared.";
-    setStatus(missing.length ? message + " Missing: " + missing.join(", ") + "." : message);
-    setAnalyzed(ctx.merchant || evidence.merchant_hint, evidence.hostname);
+  async function captureTab(tab, signal) {
+    let screenshot;
+    try {
+      screenshot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 90 });
+    } catch (error) {
+      throw new Error("Chrome could not capture this tab. Click the CardOptimizer toolbar icon on the product tab, then click Run. " + error.message);
+    }
+
+    const [current] = await chrome.tabs.query({ active: true, windowId: tab.windowId });
+    if (current?.id !== tab.id) throw new Error("The active tab changed. Click Run on the product tab.");
+    signal.throwIfAborted();
+
+    const prefix = "data:image/jpeg;base64,";
+    if (!screenshot?.startsWith(prefix)) throw new Error("Chrome did not return a screenshot. Try again.");
+
+    const image = new Image();
+    image.src = screenshot;
+    await image.decode();
+    const scale = MAX_SCREENSHOT_EDGE / Math.max(image.naturalWidth, image.naturalHeight);
+    if (scale < 1) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const drawing = canvas.getContext("2d");
+      drawing.drawImage(image, 0, 0, canvas.width, canvas.height);
+      screenshot = canvas.toDataURL("image/jpeg", 0.9);
+    }
+    signal.throwIfAborted();
+    return screenshot.slice(prefix.length);
   }
 
-  async function persistSettings() {
-    const base = cleanBase(apiBaseInput.value);
-    if (!base) return false;
-    const token = apiTokenInput.value.trim();
-    await chrome.storage.local.set({ apiBase: base, apiToken: token });
-    apiBaseInput.value = base;
-    return true;
-  }
-
-  async function onRun() {
-    const myGen = ++state.gen;
-    if (state.ctrl) state.ctrl.abort();
-    const ctrl = new AbortController();
-    state.ctrl = ctrl;
-    const timer = setTimeout(() => ctrl.abort(), 60000);
-    const clientRunId = crypto.randomUUID();
-    const snap = snapshot();
-    const stale = () => myGen !== state.gen;
-    setBusy(true);
+  async function run(useDetails) {
+    if (controller) return;
+    const runController = new AbortController();
+    controller = runController;
+    const { signal } = runController;
+    const timer = setTimeout(() => runController.abort(), 300000);
+    const startedAt = Date.now();
+    const clock = setInterval(() => {
+      if (controller === runController) {
+        elapsedEl.textContent = Math.floor((Date.now() - startedAt) / 1000) + "s";
+      }
+    }, 1000);
     setError("");
-    setStatus("Reading this page…");
+    results.hidden = true;
+    analyzed.hidden = true;
+    setBusy(true);
 
     try {
-      const saved = await persistSettings();
-      if (stale()) return;
-      if (!saved) {
-        setError("Enter an http or https API base.");
-        setStatus("Could not update recommendations.");
-        return;
-      }
-
-      let tab = null;
-      try {
-        const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-        tab = tabs && tabs[0] ? tabs[0] : null;
-      } catch (err) {
-        tab = null;
-      }
-      if (stale()) return;
-      if (!tab) {
-        showManual(null, null);
-        setStatus("The current tab is unavailable. Enter the purchase details and run again.");
-        return;
-      }
-
-      const tabKey = pageKey(tab.url || "");
-      const useOverrides = !snap.key || !tabKey || snap.key === tabKey;
-      let extracted = null;
-      let tabChanged = false;
-      try {
-        const injected = await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          files: ["page-context.js"]
-        });
-        const now = await chrome.tabs.get(tab.id);
-        if (stale()) return;
-        const same = now && now.id === tab.id && pageKey(now.url || "") === pageKey(tab.url || "");
-        if (!same) tabChanged = true;
-        else {
-          const result = injected && injected[0] ? injected[0].result : null;
-          if (result && typeof result === "object") extracted = result;
-        }
-      } catch (err) {
-        if (stale()) return;
-        showManual(null, null);
-        setStatus("This page could not be read. Enter the purchase details and run again.");
-        return;
-      }
-      if (stale()) return;
-      if (tabChanged) {
-        showManual(null, null);
-        setStatus("The tab changed before the page could be read. Run again.");
-        return;
-      }
-
-      let amountOverride = null;
-      if (useOverrides && snap.edited.amount) {
-        const parsed = parseUserAmount(snap.amount);
-        if (!parsed.ok) {
-          setError("Enter a positive USD amount, or 0 if you mean zero.");
-          showManual(null, null);
-          setStatus("Check the amount and run again.");
+      let fields;
+      if (useDetails) {
+        fields = {
+          merchant: merchantInput.value.trim(),
+          item: itemInput.value.trim(),
+          category: categoryInput.value,
+          amount: amountInput.value.trim(),
+          currency: "USD"
+        };
+        if (!fields.merchant || !fields.item || !CATEGORIES.has(fields.category) ||
+            !/^\d+(?:\.\d{1,2})?$/.test(fields.amount)) {
+          setStatus("Enter the merchant, product, category, and a valid USD amount.");
           return;
         }
-        amountOverride = parsed.value;
+      } else {
+        manual.hidden = true;
+        setStatus("Capturing the visible tab…");
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (tab?.id == null) throw new Error("Open a product tab, then click Run.");
+        signal.throwIfAborted();
+        activeTabId = tab.id;
+        const image = await captureTab(tab, signal);
+        setStatus("Reading the screenshot with Qwen vision…");
+        const extraction = await postJson("/v1/extract", { image_base64: image }, signal);
+        signal.throwIfAborted();
+        fields = extraction.fields;
+        if (fields.currency !== "USD" || fields.amount == null || !fields.merchant ||
+            !fields.item || !CATEGORIES.has(fields.category)) {
+          const currencyMessage = fields.currency && fields.currency !== "USD"
+            ? "The screenshot shows " + fields.currency + ". Enter the equivalent amount in USD."
+            : "Check the details from the screenshot and fill in any missing fields.";
+          showManual(fields, currencyMessage);
+          setStatus("Purchase details need review.");
+          return;
+        }
       }
 
-      const evidence = evidenceFrom(extracted, tab);
-      const overrides = {};
-      if (useOverrides && snap.edited.merchant) {
-        overrides.merchant = clip(snap.merchant, 200);
-        evidence.merchant_hint = overrides.merchant;
-      }
-      if (useOverrides && snap.edited.category && CATEGORIES.has(snap.category)) {
-        overrides.category = snap.category;
-        evidence.category_hint = overrides.category;
-      }
-      if (useOverrides && snap.edited.amount) {
-        overrides.amount = amountOverride;
-        evidence.amount = amountOverride;
-      }
-      if (useOverrides && snap.edited.currency && snap.currency === "USD") {
-        overrides.currency = "USD";
-        evidence.currency = "USD";
-      }
-
-      const foreign = evidence.currency && evidence.currency !== "USD";
-      const switched = overrides.currency === "USD";
-      if (foreign && !switched) {
-        showManual({
-          merchant: evidence.merchant_hint,
-          category: evidence.category_hint,
-          amount: "",
-          currency: "USD"
-        }, evidence.currency);
-        setStatus("Switch the currency to USD, then run again.");
+      setStatus("Asking Qwen to compare the five cards…");
+      const body = await postJson("/v1/recommendations", {
+        client_run_id: crypto.randomUUID(),
+        evidence: {
+          merchant_hint: fields.merchant,
+          item_hint: fields.item,
+          category_hint: fields.category,
+          amount: fields.amount,
+          currency: fields.currency
+        }
+      }, signal);
+      signal.throwIfAborted();
+      if (body.status === "needs_input") {
+        showManual(fields, body.message);
+        setStatus("Purchase details need review.");
         return;
       }
-      if (foreign && switched && !snap.edited.amount) evidence.amount = null;
-
-      setStatus("Comparing 5 cards…");
-      const api = currentApi();
-      const res = await fetch(api.base + "/v1/recommendations", {
-        method: "POST",
-        headers: authHeaders(api.token, true),
-        body: JSON.stringify({
-          client_run_id: clientRunId,
-          evidence: evidence,
-          overrides: overrides
-        }),
-        signal: ctrl.signal
-      });
-      if (stale()) return;
-      let body = null;
-      try { body = await res.json(); } catch (err) { body = null; }
-      if (stale()) return;
-
-      const needs = body && (body.status === "needs_input" || (body.needs_input && body.needs_input.status === "needs_input"));
-      if (needs) {
-        handleNeedsInput(body.status === "needs_input" ? body : body.needs_input, evidence);
-        return;
-      }
-      if (body && body.status === "ok") {
-        renderSuccess(body, evidence);
-        return;
-      }
-      if (!res.ok || (body && body.status && body.status !== "ok")) {
-        setError(errorMessage(res, body));
-        setStatus("Could not update recommendations.");
-        return;
-      }
-      if (body && Array.isArray(body.recommendations)) {
-        renderSuccess(body, evidence);
-        return;
-      }
-      setError("The response could not be read.");
-      setStatus("Could not update recommendations.");
-    } catch (err) {
-      if (stale()) return;
-      if (err && err.name === "AbortError") setError("The request timed out. Try again.");
-      else setError("Could not reach the API. Check the API base and token.");
+      renderSuccess(body);
+    } catch (error) {
+      if (controller !== runController) return;
+      setError(signal.aborted ? "The local model request timed out. Try again." : error.message);
       setStatus("Could not update recommendations.");
     } finally {
       clearTimeout(timer);
-      if (!stale()) setBusy(false);
+      clearInterval(clock);
+      if (controller === runController) {
+        elapsedEl.textContent = "";
+        controller = null;
+        setBusy(false);
+      }
     }
+  }
+
+  function clearPurchase() {
+    controller?.abort();
+    controller = null;
+    activeTabId = null;
+    manual.hidden = true;
+    results.hidden = true;
+    analyzed.hidden = true;
+    runBtn.textContent = "Run";
+    elapsedEl.textContent = "";
+    setBusy(false);
+    setStatus("");
+    setError("");
   }
 
   addBtn.addEventListener("click", () => {
@@ -716,81 +427,20 @@
     addSlot.replaceChildren(note);
   });
 
-  merchantInput.addEventListener("input", () => { state.edited.merchant = true; });
-  categoryInput.addEventListener("change", () => { state.edited.category = true; });
-  amountInput.addEventListener("input", () => { state.edited.amount = true; });
-  currencyInput.addEventListener("change", () => { state.edited.currency = true; });
-
   viewAll.addEventListener("click", () => {
     const open = catalog.hidden;
     catalog.hidden = !open;
     viewAll.setAttribute("aria-expanded", open ? "true" : "false");
   });
 
-  saveBtn.addEventListener("click", async () => {
-    try {
-      const ok = await persistSettings();
-      if (!ok) {
-        setError("Enter an http or https API base.");
-        return;
-      }
-      settingsSaved.textContent = "Saved locally.";
-      setError("");
-      loadCatalog();
-    } catch (err) {
-      setError("Settings could not be saved.");
+  runBtn.addEventListener("click", () => run(false));
+  useDetailsBtn.addEventListener("click", () => run(true));
+  chrome.tabs.onActivated.addListener(({ tabId }) => {
+    if (activeTabId !== null && tabId !== activeTabId) clearPurchase();
+  });
+  chrome.tabs.onUpdated.addListener((tabId, change) => {
+    if (tabId === activeTabId && (change.status === "loading" || Object.hasOwn(change, "url"))) {
+      clearPurchase();
     }
   });
-
-  allowBtn.addEventListener("click", async () => {
-    let pattern = "";
-    try {
-      const parsed = new URL(state.tabUrl || "");
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        permissionNote.hidden = false;
-        permissionNote.textContent = "This page is not an http or https site. Enter the purchase details manually.";
-        manual.hidden = false;
-        return;
-      }
-      pattern = parsed.origin + "/*";
-    } catch (err) {
-      permissionNote.hidden = false;
-      permissionNote.textContent = "The current tab URL is unavailable. Enter the purchase details manually.";
-      manual.hidden = false;
-      return;
-    }
-    try {
-      const granted = await chrome.permissions.request({ origins: [pattern] });
-      permissionNote.hidden = false;
-      if (!granted) {
-        permissionNote.textContent = "Access was not granted. Enter the purchase details manually.";
-        manual.hidden = false;
-        return;
-      }
-      permissionNote.textContent = "This site can be read on the next Run.";
-      refreshLabel();
-    } catch (err) {
-      permissionNote.hidden = false;
-      permissionNote.textContent = "Access was not granted. Enter the purchase details manually.";
-      manual.hidden = false;
-    }
-  });
-
-  runBtn.addEventListener("click", onRun);
-
-  chrome.tabs.onActivated.addListener(() => { refreshLabel(); });
-  chrome.tabs.onUpdated.addListener(() => { refreshLabel(); });
-
-  const origin = chrome.runtime.getURL("").replace(/\/$/, "");
-  settingsNote.textContent = "Put the same token in the backend and set the backend CORS origin to this extension's chrome-extension:// id (" + origin + ").";
-
-  chrome.storage.local.get({ apiBase: DEFAULT_BASE, apiToken: "" }).then((stored) => {
-    apiBaseInput.value = cleanBase(stored.apiBase) || DEFAULT_BASE;
-    apiTokenInput.value = stored.apiToken || "";
-    loadCatalog();
-  }).catch(() => {
-    loadCatalog();
-  });
-
-  refreshLabel();
 })();

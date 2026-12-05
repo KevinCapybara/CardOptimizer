@@ -15,14 +15,14 @@
   </header>
 
   <p class="page-block">
-    <span class="kicker">Current page</span>
-    <span id="page-label">Current tab</span>
+    <span id="page-label">Run reads a screenshot of the visible tab using local Ollama.</span>
   </p>
   <p id="analyzed" class="analyzed" hidden></p>
 
   <div class="status-row">
     <span id="spinner" class="spinner" hidden aria-hidden="true"></span>
     <p id="status" aria-live="polite"></p>
+    <span id="elapsed" aria-hidden="true"></span>
   </div>
   <p id="error" class="error" role="alert" hidden></p>
 
@@ -33,6 +33,9 @@
     <p id="currency-note" class="note" hidden></p>
     <label for="merchant">Merchant
       <input id="merchant" type="text" autocomplete="off">
+    </label>
+    <label for="item">Product
+      <input id="item" type="text" autocomplete="off">
     </label>
     <label for="category">Category
       <select id="category">
@@ -52,12 +55,7 @@
     <label for="amount">Amount (USD)
       <input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
     </label>
-    <label for="currency">Currency
-      <select id="currency">
-        <option value="">Select</option>
-        <option value="USD">USD</option>
-      </select>
-    </label>
+    <button type="button" id="use-details">Compare these details</button>
   </section>
 
   <button type="button" id="view-all" hidden aria-expanded="false">View all 5 cards</button>
@@ -100,24 +98,6 @@
       </li>
     </ul>
   </section>
-
-  <details id="settings">
-    <summary>Settings</summary>
-    <label for="api-base">API base
-      <input id="api-base" type="url" spellcheck="false" autocomplete="off" value="http://127.0.0.1:8765">
-    </label>
-    <label for="api-token">API token
-      <input id="api-token" type="password" autocomplete="off">
-    </label>
-    <button type="button" id="save-settings">Save</button>
-    <p id="settings-saved" class="note"></p>
-    <p id="settings-note" class="note"></p>
-    <div class="allow-row">
-      <button type="button" id="allow-site">Allow this site</button>
-      <p class="note">Grants this extension access to the current http or https site only, so Run can read that page. Other sites stay blocked.</p>
-    </div>
-    <p id="permission-note" class="note" hidden></p>
-  </details>
 
   <div class="run-bar">
     <button type="button" id="run" class="run-btn">Run</button>

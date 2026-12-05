@@ -3,6 +3,10 @@
 .env.*
 !.env.example
 
+# Local runtime logs
+backend-out.log
+backend-err.log
+
 # Python
 .venv/
 __pycache__/

@@ -3,46 +3,25 @@
 from __future__ import annotations
 
 import os
-import secrets
+import re
 import uuid
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.catalog import CatalogError, load_catalog
 from app.models import AnalysisContext
-from app.optimizer import recommend
+from app.ollama import CATEGORIES, OllamaError, choose_cards, health_check, interpret_image
+from app.optimizer import evaluate_cards, recommendation_for
 
-try:
-    from app.ollama import health_check, interpret
-except Exception:
-    def health_check() -> dict:
-        return {"available": False, "model": ""}
-
-    def interpret(evidence: dict) -> dict | None:
-        return None
-
-
-CATEGORIES = {
-    "grocery",
-    "dining",
-    "gas",
-    "travel",
-    "transit",
-    "drugstore",
-    "online_retail",
-    "wholesale_club",
-    "general_retail",
-    "other",
-}
 
 CATALOG_PATH = Path(__file__).resolve().parents[1] / "data" / "cards.json"
 WORKSPACE = Path(__file__).resolve().parents[2]
@@ -59,22 +38,8 @@ def _load_dotenv() -> None:
         key, value = line.split("=", 1)
         key = key.strip()
         value = value.strip().strip('"').strip("'")
-        if key and key not in os.environ:
+        if key.startswith("OLLAMA_") and key not in os.environ:
             os.environ[key] = value
-
-
-def _loopback_host() -> str:
-    host = os.environ.get("CARD_OPTIMIZER_HOST", "127.0.0.1").strip() or "127.0.0.1"
-    if host not in {"127.0.0.1", "localhost", "::1"}:
-        return "127.0.0.1"
-    return host
-
-
-def _cors_origins() -> list[str]:
-    origin = os.environ.get("CARD_OPTIMIZER_EXTENSION_ORIGIN", "").strip()
-    if origin:
-        return [origin]
-    return ["http://127.0.0.1:8765"]
 
 
 def _load_catalog_state():
@@ -87,56 +52,44 @@ def _load_catalog_state():
 _load_dotenv()
 CATALOG, CATALOG_ERROR = _load_catalog_state()
 
+EXTENSION_ORIGIN = r"chrome-extension://[a-p]{32}"
+
 app = FastAPI(title="CardOptimizer", docs_url=None, redoc_url=None)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["*"],
+    allow_origin_regex=EXTENSION_ORIGIN,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 
 @app.middleware("http")
-async def attach_request_id(request: Request, call_next):
+async def local_requests(request: Request, call_next):
     request.state.request_id = str(uuid.uuid4())
+    origin = request.headers.get("origin")
+    if origin is not None and re.fullmatch(EXTENSION_ORIGIN, origin) is None:
+        return _error(request, 403, "origin_forbidden", "This API accepts requests from the Chrome extension.")
+    if request.method == "POST":
+        content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+        if content_type != "application/json":
+            return _error(request, 415, "json_required", "Send an application/json request.")
     return await call_next(request)
 
 
 def _request_id(request: Request) -> str:
-    return getattr(request.state, "request_id", None) or str(uuid.uuid4())
+    return request.state.request_id
 
 
-def _unauthorized(request: Request) -> JSONResponse:
+def _error(request: Request, status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(
-        status_code=401,
-        content={
-            "code": "unauthorized",
-            "message": "Missing or invalid bearer token",
-            "request_id": _request_id(request),
-        },
+        status_code=status,
+        content={"code": code, "message": message, "request_id": _request_id(request)},
     )
 
 
 def _catalog_down(request: Request) -> JSONResponse:
-    return JSONResponse(
-        status_code=503,
-        content={
-            "code": "catalog_unavailable",
-            "message": "Catalog is not available",
-            "request_id": _request_id(request),
-        },
-    )
-
-
-def _authorized(request: Request) -> bool:
-    expected = os.environ.get("CARD_OPTIMIZER_TOKEN", "").strip()
-    header = request.headers.get("authorization", "")
-    scheme, _, token = header.partition(" ")
-    provided = token.strip()
-    if scheme.lower() != "bearer" or not expected or not provided:
-        return False
-    return secrets.compare_digest(provided, expected)
+    return _error(request, 503, "catalog_unavailable", "Catalog is not available")
 
 
 def _parse_amount(value: Any) -> Decimal | None:
@@ -173,13 +126,6 @@ def _parse_currency(value: Any) -> str:
     return currency
 
 
-def _soft_amount(value: Any) -> Decimal | None:
-    try:
-        return _parse_amount(value)
-    except ValueError:
-        return None
-
-
 def _soft_category(value: Any) -> str | None:
     try:
         return _parse_category(value)
@@ -189,9 +135,6 @@ def _soft_category(value: Any) -> str | None:
 
 class EvidenceIn(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    page_url: str | None = None
-    hostname: str | None = None
-    title: str | None = None
     merchant_hint: str | None = None
     item_hint: str | None = None
     category_hint: str | None = None
@@ -245,30 +188,7 @@ class RecommendationIn(BaseModel):
 
 
 def _text(value: Any) -> str:
-    if value is None:
-        return ""
-    return str(value).strip()
-
-
-def _strip_page_url(url: str | None) -> str:
-    raw = _text(url)
-    if not raw:
-        return ""
-    parts = urlsplit(raw)
-    if not parts.scheme and not parts.netloc:
-        return raw.split("#", 1)[0].split("?", 1)[0]
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
-
-
-def _domain(hostname: str | None, page_url: str) -> str:
-    raw = _text(hostname) or page_url
-    if not raw:
-        return ""
-    candidate = raw if "://" in raw else "https://" + raw
-    host = urlsplit(candidate).hostname or ""
-    if host.startswith("www."):
-        host = host[4:]
-    return host
+    return value.strip() if isinstance(value, str) else ""
 
 
 def _money(amount: Decimal | None) -> str | None:
@@ -310,7 +230,6 @@ def _sources(catalog, evaluations: list[dict]) -> list[dict]:
 def _context_body(
     *,
     merchant: str,
-    domain: str,
     item: str,
     category: str | None,
     amount: Decimal | None,
@@ -318,7 +237,6 @@ def _context_body(
 ) -> dict:
     return {
         "merchant": merchant,
-        "domain": domain,
         "item": item,
         "category": category,
         "channel": "online",
@@ -327,17 +245,24 @@ def _context_body(
     }
 
 
-def _ollama_health() -> dict:
-    try:
-        result = health_check()
-    except Exception:
-        return {"available": False, "model": ""}
-    if not isinstance(result, dict):
-        return {"available": False, "model": ""}
-    return {
-        "available": bool(result.get("available")),
-        "model": str(result.get("model") or ""),
-    }
+def _decision_cards(catalog, evaluations: list[dict]) -> list[dict]:
+    by_card = {row["card_id"]: row for row in evaluations}
+    cards = []
+    for card in catalog.ordered_cards():
+        row = by_card[card.id]
+        rule_ids = {condition.removeprefix("applied ") for condition in row["conditions"]}
+        rules = [rule for rule in card.rules if rule.id in rule_ids]
+        cards.append({
+            "id": card.id,
+            "name": card.product_name,
+            "purchase_value_usd": float(row["immediate_value_usd"]),
+            "ongoing_reward_percent": float(Decimal(row["recurring_rate"]) * 100),
+            "rules": [
+                rule.id if rule.cap is None else f"{rule.id} (cap: ${rule.cap.amount_usd} {rule.cap.cadence})"
+                for rule in rules
+            ],
+        })
+    return cards
 
 
 @app.exception_handler(RequestValidationError)
@@ -362,9 +287,9 @@ async def validation_error(request: Request, exc: RequestValidationError):
 
 @app.get("/v1/health")
 def health() -> dict:
-    ollama = _ollama_health()
+    ollama = health_check()
     ready = CATALOG is not None
-    status = "ok" if ready and ollama["available"] else "degraded"
+    status = "ok" if ready and ollama["available"] and ollama["vision_available"] else "degraded"
     return {
         "status": status,
         "catalog": {
@@ -378,8 +303,6 @@ def health() -> dict:
 
 @app.get("/v1/cards")
 def cards(request: Request):
-    if not _authorized(request):
-        return _unauthorized(request)
     if CATALOG is None:
         return _catalog_down(request)
     return {
@@ -391,116 +314,161 @@ def cards(request: Request):
     }
 
 
+MAX_IMAGE_BASE64 = 12_000_000
+
+_CURRENCY_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
+
+
+class VisionIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    image_base64: str = Field(min_length=16)
+
+
+def _clean_vision_amount(value: Any) -> Any:
+    if isinstance(value, str):
+        cleaned = value.replace(",", "").replace(" ", "")
+        for mark in _CURRENCY_SYMBOLS:
+            cleaned = cleaned.replace(mark, "")
+        return cleaned.strip("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+    return value
+
+
+def _vision_currency(value: Any) -> str:
+    raw = _text(value)
+    if not raw:
+        return ""
+    mapped = _CURRENCY_SYMBOLS.get(raw, raw).upper()
+    if len(mapped) == 3 and mapped.isalpha():
+        return mapped
+    return ""
+
+
+@app.post("/v1/extract")
+def extract(body: VisionIn, request: Request):
+    data = body.image_base64.strip()
+    if data.startswith("data:") and "," in data:
+        data = data.split(",", 1)[1]
+    if len(data) > MAX_IMAGE_BASE64:
+        return JSONResponse(
+            status_code=413,
+            content={
+                "code": "image_too_large",
+                "message": "Screenshot is too large",
+                "request_id": _request_id(request),
+            },
+        )
+    try:
+        guessed = interpret_image(data)
+    except OllamaError as exc:
+        return _error(request, 503, "vision_unavailable", str(exc))
+    if not isinstance(guessed, dict) or not guessed:
+        return {
+            "status": "no_result",
+            "fields": {},
+            "request_id": _request_id(request),
+        }
+    fields: dict[str, str] = {}
+    try:
+        amount = _parse_amount(_clean_vision_amount(guessed.get("amount")))
+    except ValueError:
+        amount = None
+    if amount is not None:
+        fields["amount"] = _money(amount)
+    merchant = _text(guessed.get("merchant"))
+    if merchant:
+        fields["merchant"] = merchant[:200]
+    item = _text(guessed.get("item"))
+    if item:
+        fields["item"] = item[:200]
+    category = _soft_category(guessed.get("category"))
+    if category:
+        fields["category"] = category
+    currency = _vision_currency(guessed.get("currency"))
+    if currency:
+        fields["currency"] = currency
+    return {
+        "status": "ok" if fields else "no_result",
+        "fields": fields,
+        "request_id": _request_id(request),
+    }
+
+
 @app.post("/v1/recommendations")
 def recommendations(body: RecommendationIn, request: Request):
-    if not _authorized(request):
-        return _unauthorized(request)
     if CATALOG is None:
         return _catalog_down(request)
 
     evidence = body.evidence
     overrides = body.overrides
-    page_url = _strip_page_url(evidence.page_url)
     merchant = _text(overrides.merchant) or _text(evidence.merchant_hint)
     item = _text(evidence.item_hint)
     category = overrides.category or evidence.category_hint
     amount = overrides.amount if overrides.amount is not None else evidence.amount
     currency = overrides.currency or evidence.currency
-    warnings: list[str] = []
-
-    needs_fill = not category or not merchant or not item or amount is None
-    if needs_fill:
-        guessed = None
-        try:
-            guessed = interpret(
-                {
-                    "page_url": page_url,
-                    "hostname": evidence.hostname or "",
-                    "title": evidence.title or "",
-                    "merchant_hint": evidence.merchant_hint or "",
-                    "item_hint": evidence.item_hint or "",
-                    "category_hint": evidence.category_hint or "",
-                    "amount": _money(evidence.amount),
-                    "currency": evidence.currency or "",
-                }
-            )
-        except Exception:
-            guessed = None
-            warnings.append("Local model was unavailable.")
-        if guessed is None and "Local model was unavailable." not in warnings:
-            warnings.append("Local model returned no context.")
-        elif isinstance(guessed, dict):
-            if not category:
-                category = _soft_category(guessed.get("category"))
-            if not merchant:
-                merchant = _text(guessed.get("merchant"))
-            if not item:
-                item = _text(guessed.get("item"))
-            if amount is None and _parse_currency_soft(guessed.get("currency")):
-                amount = _soft_amount(guessed.get("amount"))
-
-    page_known = bool(
-        _text(evidence.hostname) or _text(evidence.title) or _text(evidence.merchant_hint)
-    )
-    if not category and page_known:
-        category = "online_retail"
-
+    if currency != "USD":
+        amount = None
     as_of = date.today()
-    domain = _domain(evidence.hostname, page_url)
     normalized = _context_body(
         merchant=merchant,
-        domain=domain,
         item=item,
         category=category,
         amount=amount,
         as_of=as_of,
     )
+    missing = []
     if not category:
+        missing.append("category")
+    if amount is None:
+        missing.append("amount_usd")
+    if missing:
         return {
             "status": "needs_input",
-            "missing_fields": ["category"],
+            "missing_fields": missing,
             "normalized_context": normalized,
-            "message": "Category is required before a card can be recommended.",
+            "message": "Provide a category and an amount in USD to compare the cards.",
             "request_id": _request_id(request),
             "client_run_id": body.client_run_id,
         }
 
     context = AnalysisContext(
         merchant=merchant,
-        domain=domain,
+        domain="",
         item=item,
         category=category,
         channel="online",
         amount_usd=amount,
         as_of=as_of,
     )
-    result = recommend(CATALOG, context).model_dump()
-    evaluations = _json_ready(result["evaluations"])
-    if amount is None:
-        warnings.append("Amount was not provided; rankings use the earn rate.")
+    evaluations = evaluate_cards(CATALOG, context)
+    try:
+        picks = choose_cards(_decision_cards(CATALOG, evaluations), normalized)
+    except OllamaError as exc:
+        return _error(request, 503, "model_unavailable", str(exc))
+    if picks is None:
+        return _error(request, 503, "model_unavailable", "Qwen did not return two distinct cards. Try again.")
+
+    by_card = {row["card_id"]: row for row in evaluations}
+    recommendations = [
+        recommendation_for(
+            objective,
+            by_card[picks[objective]["card_id"]],
+            picks[objective]["reason"],
+        )
+        for objective in ("instant_savings", "long_term_usage")
+    ]
     return {
         "request_id": _request_id(request),
         "client_run_id": body.client_run_id,
         "status": "ok",
         "normalized_context": normalized,
         "catalog_version": CATALOG.version,
-        "recommendations": _json_ready(result["recommendations"]),
+        "recommendations": _json_ready(recommendations),
         "evaluations": evaluations,
         "sources": _sources(CATALOG, evaluations),
-        "warnings": warnings,
     }
-
-
-def _parse_currency_soft(value: Any) -> bool:
-    try:
-        _parse_currency(value)
-    except ValueError:
-        return False
-    return True
 
 
 if __name__ == "__main__":
     import uvicorn
 
-    port = int(os.environ.get("CARD_OPTIMIZER_PORT", "8765"))
-    uvicorn.run(app, host=_loopback_host(), port=port)
+    uvicorn.run(app, host="127.0.0.1", port=8765)

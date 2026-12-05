@@ -185,7 +185,15 @@ a:focus-visible {
   margin-bottom: 8px;
 }
 
-#status:empty { margin: 0; }
+#status { margin: 0; }
+
+#elapsed {
+  margin-left: auto;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+#elapsed:empty { display: none; }
 
 .spinner {
   width: 14px;
@@ -217,8 +225,7 @@ a:focus-visible {
 
 #results article,
 .rec,
-#manual,
-#settings {
+#manual {
   background: var(--surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -428,34 +435,6 @@ li:has(.swatch-wells) {
   border-radius: 8px;
   background: color-mix(in srgb, var(--blue) 70%, var(--surface));
 }
-
-#settings {
-  margin: 0 0 12px;
-  padding: 4px 14px 12px;
-}
-
-#settings > summary {
-  margin: 0 -14px;
-  padding: 12px 14px;
-  color: var(--secondary);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-#settings[open] > summary {
-  margin-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-}
-
-#save-settings,
-#allow-site {
-  min-height: 40px;
-}
-
-#save-settings { margin-top: 4px; }
-
-.allow-row { margin-top: 12px; }
 
 .compare { margin-top: 8px; }
 

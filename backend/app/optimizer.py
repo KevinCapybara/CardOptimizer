@@ -27,20 +27,22 @@ def recommend(catalog: Catalog, context: AnalysisContext) -> RecommendationResul
     if instant is not None:
         long_rows = [row for row in long_rows if row["card_id"] != instant["card_id"]]
     long_term = _pick(long_rows, "long_term")
-    for row in evaluations:
-        row.pop("_instant_key", None)
-        row.pop("_long_term_key", None)
-        row.pop("_cash_back", None)
-        row.pop("_percentage", None)
-
     recommendations = [
         _recommendation("instant_savings", instant, NO_CASH_BACK),
         _recommendation("long_term_usage", long_term, NO_PERCENTAGE),
     ]
     return RecommendationResult(
         recommendations=recommendations,
-        evaluations=evaluations,
+        evaluations=[_public_evaluation(row) for row in evaluations],
     )
+
+
+def evaluate_cards(catalog: Catalog, context: AnalysisContext) -> list[dict]:
+    return [_public_evaluation(_evaluate(card, context)) for card in catalog.ordered_cards()]
+
+
+def _public_evaluation(row: dict) -> dict:
+    return {key: value for key, value in row.items() if not key.startswith("_")}
 
 
 def _evaluate(card: Card, context: AnalysisContext) -> dict:
@@ -138,6 +140,18 @@ def _evaluate(card: Card, context: AnalysisContext) -> dict:
     }
 
 
+def recommendation_for(objective: str, row: dict, reason: str | None = None) -> dict:
+    return {
+        "objective": objective,
+        "card_id": row["card_id"],
+        "product_name": row["product_name"],
+        "issuer": row["issuer"],
+        "headline": _headline(objective, row),
+        "reason": reason or row["reason"],
+        "evaluation_id": row["id"],
+    }
+
+
 def _recommendation(objective: str, row: dict | None, empty_message: str) -> dict:
     if row is None:
         return {
@@ -149,15 +163,7 @@ def _recommendation(objective: str, row: dict | None, empty_message: str) -> dic
             "reason": empty_message,
             "evaluation_id": None,
         }
-    return {
-        "objective": objective,
-        "card_id": row["card_id"],
-        "product_name": row["product_name"],
-        "issuer": row["issuer"],
-        "headline": _headline(objective, row),
-        "reason": row["reason"],
-        "evaluation_id": row["id"],
-    }
+    return recommendation_for(objective, row)
 
 
 def _headline(objective: str, row: dict) -> str:
