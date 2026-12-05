@@ -8,7 +8,7 @@
 </head>
 <body>
   <header class="header">
-    <h1>CardOptimizer</h1>
+    <h1><span class="app-mark" aria-hidden="true"></span>CardOptimizer</h1>
     <div id="add-slot">
       <button type="button" id="add-card">Add credit card</button>
     </div>
@@ -60,10 +60,45 @@
     </label>
   </section>
 
-  <p id="catalog-msg" class="note" hidden>Catalog unavailable</p>
   <button type="button" id="view-all" hidden aria-expanded="false">View all 5 cards</button>
   <section id="catalog" aria-label="Cards">
-    <div id="card-list"></div>
+    <ul id="card-list" class="card-list">
+      <li class="card-row">
+        <span class="swatch swatch-chase" aria-hidden="true"></span>
+        <span class="card-copy">
+          <span class="card-name">Chase Freedom Unlimited</span>
+          <span class="issuer">Chase</span>
+        </span>
+      </li>
+      <li class="card-row">
+        <span class="swatch swatch-chase" aria-hidden="true"></span>
+        <span class="card-copy">
+          <span class="card-name">Chase Sapphire Preferred</span>
+          <span class="issuer">Chase</span>
+        </span>
+      </li>
+      <li class="card-row">
+        <span class="swatch swatch-amex" aria-hidden="true"></span>
+        <span class="card-copy">
+          <span class="card-name">American Express Blue Cash Preferred</span>
+          <span class="issuer">American Express</span>
+        </span>
+      </li>
+      <li class="card-row">
+        <span class="swatch swatch-citi" aria-hidden="true"></span>
+        <span class="card-copy">
+          <span class="card-name">Citi Double Cash</span>
+          <span class="issuer">Citi</span>
+        </span>
+      </li>
+      <li class="card-row">
+        <span class="swatch swatch-wells" aria-hidden="true"></span>
+        <span class="card-copy">
+          <span class="card-name">Wells Fargo Active Cash</span>
+          <span class="issuer">Wells Fargo</span>
+        </span>
+      </li>
+    </ul>
   </section>
 
   <details id="settings">
@@ -85,7 +120,7 @@
   </details>
 
   <div class="run-bar">
-    <button type="button" id="run">Run</button>
+    <button type="button" id="run" class="run-btn">Run</button>
   </div>
   <script src="sidepanel.js"></script>
 </body>

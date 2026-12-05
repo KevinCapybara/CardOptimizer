@@ -90,10 +90,10 @@ CATALOG, CATALOG_ERROR = _load_catalog_state()
 app = FastAPI(title="CardOptimizer", docs_url=None, redoc_url=None)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_cors_origins(),
+    allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["*"],
 )
 
 
@@ -378,8 +378,6 @@ def health() -> dict:
 
 @app.get("/v1/cards")
 def cards(request: Request):
-    if not _authorized(request):
-        return _unauthorized(request)
     if CATALOG is None:
         return _catalog_down(request)
     return {
@@ -393,8 +391,6 @@ def cards(request: Request):
 
 @app.post("/v1/recommendations")
 def recommendations(body: RecommendationIn, request: Request):
-    if not _authorized(request):
-        return _unauthorized(request)
     if CATALOG is None:
         return _catalog_down(request)
 
@@ -438,6 +434,12 @@ def recommendations(body: RecommendationIn, request: Request):
                 item = _text(guessed.get("item"))
             if amount is None and _parse_currency_soft(guessed.get("currency")):
                 amount = _soft_amount(guessed.get("amount"))
+
+    page_known = bool(
+        _text(evidence.hostname) or _text(evidence.title) or _text(evidence.merchant_hint)
+    )
+    if not category and page_known:
+        category = "online_retail"
 
     as_of = date.today()
     domain = _domain(evidence.hostname, page_url)

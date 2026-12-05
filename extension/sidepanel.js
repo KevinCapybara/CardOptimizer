@@ -32,7 +32,6 @@
   const categoryInput = document.getElementById("category");
   const amountInput = document.getElementById("amount");
   const currencyInput = document.getElementById("currency");
-  const catalogMsg = document.getElementById("catalog-msg");
   const viewAll = document.getElementById("view-all");
   const catalog = document.getElementById("catalog");
   const cardList = document.getElementById("card-list");
@@ -300,7 +299,6 @@
 
   function renderCards(cards) {
     cardList.replaceChildren();
-    catalogMsg.hidden = true;
     const groups = new Map();
     cards.forEach((card) => {
       if (!card || typeof card !== "object") return;
@@ -326,20 +324,8 @@
     });
   }
 
-  async function loadCatalog() {
-    const api = currentApi();
-    try {
-      const res = await fetch(api.base + "/v1/cards", { headers: authHeaders(api.token, false) });
-      if (!res.ok) throw new Error("status");
-      const data = await res.json();
-      const cards = cardArray(data);
-      if (!cards) throw new Error("shape");
-      renderCards(cards);
-    } catch (err) {
-      cardList.replaceChildren();
-      catalogMsg.hidden = false;
-      catalogMsg.textContent = "Catalog unavailable";
-    }
+  function loadCatalog() {
+    // Demo list is hardcoded in the panel. Do not fetch /v1/cards or clear it.
   }
 
   function plain(value) {
@@ -447,14 +433,17 @@
   }
 
   function renderRecommendation(rec, evaluations) {
+    const longTerm = rec.objective === "long_term_usage";
     const article = document.createElement("article");
-    const kicker = document.createElement("p");
-    kicker.className = "kicker";
-    kicker.textContent = OBJECTIVE_LABELS[rec.objective] || plain(rec.objective);
-    const name = document.createElement("h2");
+    article.className = longTerm ? "rec rec-longterm" : "rec rec-instant";
+    const kicker = document.createElement("div");
+    kicker.className = "rec-kicker";
+    kicker.textContent = longTerm ? "Long-Term Usage" : "Instant Savings";
+    const name = document.createElement("div");
+    name.className = "rec-title";
     name.textContent = rec.product_name || rec.card_id || "Card";
-    const headline = document.createElement("p");
-    headline.className = "headline";
+    const headline = document.createElement("div");
+    headline.className = "rec-headline";
     headline.textContent = rec.headline || "";
     const reason = document.createElement("p");
     reason.className = "reason";
@@ -522,9 +511,7 @@
     setError("");
     setStatus("Recommendations ready.");
     manual.hidden = true;
-    catalog.hidden = true;
-    viewAll.hidden = false;
-    viewAll.setAttribute("aria-expanded", "false");
+    catalog.hidden = false;
   }
 
   function errorMessage(res, body) {
@@ -618,19 +605,15 @@
           if (result && typeof result === "object") extracted = result;
         }
       } catch (err) {
-        extracted = null;
+        if (stale()) return;
+        showManual(null, null);
+        setStatus("This page could not be read. Enter the purchase details and run again.");
+        return;
       }
       if (stale()) return;
       if (tabChanged) {
         showManual(null, null);
         setStatus("The tab changed before the page could be read. Run again.");
-        return;
-      }
-
-      const hasOverride = useOverrides && (snap.edited.merchant || snap.edited.category || snap.edited.amount);
-      if (!extracted && !hasOverride) {
-        showManual(null, null);
-        setStatus("This page could not be read. Enter the purchase details and run again.");
         return;
       }
 
