@@ -8,24 +8,34 @@ from backend.app.models import AnalysisContext, Card, Catalog, RecommendationRes
 
 MONEY = Decimal("0.01")
 RATE = Decimal("0.0001")
+# Points and miles are percentage rewards. Cash-back percent rates stay in the
+# instant pool so the two slots are not ranked by the same dollar earn rate.
+POINTS_CURRENCIES = {"points", "miles", "ultimate_rewards"}
+NO_CASH_BACK = "No cash-back card qualifies for this spend."
+NO_PERCENTAGE = "No percentage rewards card qualifies for this spend."
 
 
 def recommend(catalog: Catalog, context: AnalysisContext) -> RecommendationResult:
     evaluations = [
         _evaluate(card, context) for card in catalog.ordered_cards()
     ]
-    instant = _pick(evaluations, "instant")
-    long_term = _pick(
-        [row for row in evaluations if row["card_id"] != instant["card_id"]],
-        "long_term",
+    instant = _pick(
+        [row for row in evaluations if row["_cash_back"]],
+        "instant",
     )
+    long_rows = [row for row in evaluations if row["_percentage"]]
+    if instant is not None:
+        long_rows = [row for row in long_rows if row["card_id"] != instant["card_id"]]
+    long_term = _pick(long_rows, "long_term")
     for row in evaluations:
         row.pop("_instant_key", None)
         row.pop("_long_term_key", None)
+        row.pop("_cash_back", None)
+        row.pop("_percentage", None)
 
     recommendations = [
-        _recommendation("instant_savings", instant),
-        _recommendation("long_term_usage", long_term),
+        _recommendation("instant_savings", instant, NO_CASH_BACK),
+        _recommendation("long_term_usage", long_term, NO_PERCENTAGE),
     ]
     return RecommendationResult(
         recommendations=recommendations,
@@ -34,10 +44,8 @@ def recommend(catalog: Catalog, context: AnalysisContext) -> RecommendationResul
 
 
 def _evaluate(card: Card, context: AnalysisContext) -> dict:
-    applied_earn: list[Rule] = []
-    applied_credit: list[Rule] = []
     excluded: list[str] = []
-    earn_by_group: dict[str, tuple[Decimal, Rule]] = {}
+    earn_matches: dict[str, list[tuple[Decimal, Rule]]] = {}
     credit_by_group: dict[str, tuple[Decimal, Rule]] = {}
 
     for rule in card.rules:
@@ -47,17 +55,7 @@ def _evaluate(card: Card, context: AnalysisContext) -> dict:
             continue
         if rule.kind == "earn":
             rate = _earn_usd_per_usd(rule, card)
-            current = earn_by_group.get(rule.stacking_group)
-            if current is None or rate > current[0]:
-                if current is not None:
-                    excluded.append(
-                        f"{current[1].id}: lower rate in stacking group {rule.stacking_group}"
-                    )
-                earn_by_group[rule.stacking_group] = (rate, rule)
-            else:
-                excluded.append(
-                    f"{rule.id}: lower rate in stacking group {rule.stacking_group}"
-                )
+            earn_matches.setdefault(rule.stacking_group, []).append((rate, rule))
         else:
             amount = _bounded_credit(rule, context.amount_usd)
             current = credit_by_group.get(rule.stacking_group)
@@ -72,9 +70,18 @@ def _evaluate(card: Card, context: AnalysisContext) -> dict:
                     f"{rule.id}: lower credit in stacking group {rule.stacking_group}"
                 )
 
-    applied_earn = [rule for _, rule in earn_by_group.values()]
+    applied_earn: list[Rule] = []
+    earn_rate = Decimal("0")
+    earn_dollars = Decimal("0")
+    for rules in earn_matches.values():
+        applied, group_excluded, headline, dollars = _apply_earn_group(
+            rules, context.amount_usd
+        )
+        applied_earn.extend(applied)
+        excluded.extend(group_excluded)
+        earn_rate += headline
+        earn_dollars += dollars
     applied_credit = [rule for _, rule in credit_by_group.values()]
-    earn_rate = sum((rate for rate, _ in earn_by_group.values()), Decimal("0"))
     credit_total = sum((amount for amount, _ in credit_by_group.values()), Decimal("0"))
     if context.amount_usd is not None:
         credit_total = min(credit_total, context.amount_usd)
@@ -84,7 +91,9 @@ def _evaluate(card: Card, context: AnalysisContext) -> dict:
         immediate = None
         credit_display = None
     else:
-        immediate = context.amount_usd * earn_rate + credit_total
+        # Instant dollars are this purchase only. A capped bonus covers spend up
+        # to the cap; the rest earns the next rate in that stacking group.
+        immediate = earn_dollars + credit_total
         credit_display = _money(credit_total)
 
     applied = applied_earn + applied_credit
@@ -98,7 +107,14 @@ def _evaluate(card: Card, context: AnalysisContext) -> dict:
     conditions = [f"applied {rule.id}" for rule in applied]
     if context.amount_usd is not None and credit_total > 0:
         conditions.append(f"credit bounded to {_money(credit_total)}")
+    if (
+        context.amount_usd is not None
+        and earn_dollars != context.amount_usd * earn_rate
+    ):
+        conditions.append("earn cap applied to this purchase")
 
+    cash_back = _is_cash_back(card)
+    percentage = _is_percentage(card)
     return {
         "id": f"eval-{card.id}",
         "card_id": card.id,
@@ -113,12 +129,26 @@ def _evaluate(card: Card, context: AnalysisContext) -> dict:
         "reason": _card_reason(card, rule_ids, immediate, earn_rate),
         "source_ids": source_ids,
         "terms_url": card.sources[0].url if card.sources else None,
+        "_cash_back": cash_back,
+        "_percentage": percentage,
+        # Cash back: dollar value of this purchase. With no amount, the cash rate.
         "_instant_key": immediate if immediate is not None else earn_rate,
+        # Long-term: category earn rate as a fraction of spend (3x at $0.01 = 3%).
         "_long_term_key": earn_rate,
     }
 
 
-def _recommendation(objective: str, row: dict) -> dict:
+def _recommendation(objective: str, row: dict | None, empty_message: str) -> dict:
+    if row is None:
+        return {
+            "objective": objective,
+            "card_id": None,
+            "product_name": None,
+            "issuer": None,
+            "headline": empty_message,
+            "reason": empty_message,
+            "evaluation_id": None,
+        }
     return {
         "objective": objective,
         "card_id": row["card_id"],
@@ -133,11 +163,9 @@ def _recommendation(objective: str, row: dict) -> dict:
 def _headline(objective: str, row: dict) -> str:
     if objective == "instant_savings":
         if row["immediate_value_usd"] is None:
-            return f"{row['effective_earn_rate']} earn rate"
-        return f"${row['immediate_value_usd']} immediate value"
-    if row["immediate_value_usd"] is None:
-        return f"{row['recurring_rate']} recurring earn rate"
-    return f"${row['immediate_value_usd']} recurring value"
+            return f"{_percent_text(row['effective_earn_rate'])} cash back"
+        return f"${row['immediate_value_usd']} back"
+    return f"{_percent_text(row['recurring_rate'])} rewards"
 
 
 def _card_reason(
@@ -158,13 +186,77 @@ def _card_reason(
     )
 
 
-def _pick(rows: list[dict], kind: str) -> dict:
+def _pick(rows: list[dict], kind: str) -> dict | None:
+    if not rows:
+        return None
     key_name = "_instant_key" if kind == "instant" else "_long_term_key"
 
     def sort_key(row: dict) -> tuple:
         return (-row[key_name], row["card_id"])
 
     return sorted(rows, key=sort_key)[0]
+
+
+def _is_cash_back(card: Card) -> bool:
+    # Cash-back pays dollars: explicit cash_back currency, or usd_per_usd
+    # percent-back with a $1 point value. Points currencies are not cash back.
+    if card.reward_currency in POINTS_CURRENCIES:
+        return False
+    if card.reward_currency == "cash_back":
+        return True
+    units = _earn_units(card)
+    return units == {"usd_per_usd"} and card.point_value_usd == Decimal("1")
+
+
+def _is_percentage(card: Card) -> bool:
+    # Percentage structure is points/miles, or percent-back that is not cash.
+    # Cash-back percent rates are scored only as instant dollars.
+    if card.reward_currency in POINTS_CURRENCIES:
+        return True
+    units = _earn_units(card)
+    if "points_per_usd" in units:
+        return True
+    return "usd_per_usd" in units and not _is_cash_back(card)
+
+
+def _earn_units(card: Card) -> set[str]:
+    units: set[str] = set()
+    for rule in card.rules:
+        if rule.kind == "earn" and rule.reward_rate is not None:
+            units.add(rule.reward_rate.unit)
+    return units
+
+
+def _apply_earn_group(
+    rules: list[tuple[Decimal, Rule]],
+    amount: Decimal | None,
+) -> tuple[list[Rule], list[str], Decimal, Decimal]:
+    ordered = sorted(rules, key=lambda item: (-item[0], item[1].id))
+    headline = ordered[0][0]
+    applied: list[Rule] = []
+    dollars = Decimal("0")
+    if amount is None:
+        applied.append(ordered[0][1])
+    else:
+        remaining = amount
+        for rate, rule in ordered:
+            if remaining <= 0:
+                break
+            room = remaining if rule.cap is None else min(remaining, rule.cap.amount_usd)
+            if room <= 0:
+                continue
+            dollars += room * rate
+            remaining -= room
+            applied.append(rule)
+            if rule.cap is None:
+                break
+    applied_ids = {rule.id for rule in applied}
+    excluded = [
+        f"{rule.id}: lower rate in stacking group {rule.stacking_group}"
+        for _, rule in ordered
+        if rule.id not in applied_ids
+    ]
+    return applied, excluded, headline, dollars
 
 
 def _mismatch(rule: Rule, context: AnalysisContext) -> str | None:
@@ -212,3 +304,8 @@ def _money(value: Decimal) -> str:
 
 def _rate(value: Decimal) -> str:
     return format(value.quantize(RATE, rounding=ROUND_HALF_UP), "f")
+
+
+def _percent_text(rate_text: str) -> str:
+    pct = (Decimal(rate_text) * Decimal("100")).quantize(MONEY, rounding=ROUND_HALF_UP)
+    return format(pct, "f") + "%"

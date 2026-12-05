@@ -378,6 +378,8 @@ def health() -> dict:
 
 @app.get("/v1/cards")
 def cards(request: Request):
+    if not _authorized(request):
+        return _unauthorized(request)
     if CATALOG is None:
         return _catalog_down(request)
     return {
@@ -391,6 +393,8 @@ def cards(request: Request):
 
 @app.post("/v1/recommendations")
 def recommendations(body: RecommendationIn, request: Request):
+    if not _authorized(request):
+        return _unauthorized(request)
     if CATALOG is None:
         return _catalog_down(request)
 

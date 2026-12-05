@@ -12,7 +12,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.app.catalog import load_catalog
-from backend.app.models import AnalysisContext
+from backend.app.models import AnalysisContext, Catalog
 from backend.app.optimizer import recommend
 
 FIXTURE = Path(__file__).parent / "fixtures" / "mini_catalog.json"
@@ -57,18 +57,22 @@ def test_instant_credit_and_long_term_rate():
     assert card_b["immediate_value_usd"] == "5.00"
     assert card_b["recurring_rate"] == "0.0500"
     assert "b_base_5" in card_b["reason"]
-    assert _winner(result, "instant_savings")["card_id"] == "card_a"
-    assert _winner(result, "long_term_usage")["card_id"] == "card_b"
+    instant = _winner(result, "instant_savings")
+    long_term = _winner(result, "long_term_usage")
+    assert instant["card_id"] == "card_a"
+    assert instant["headline"] == "$12.00 back"
+    assert long_term["card_id"] == "card_c"
+    assert long_term["headline"] == "3.00% rewards"
 
 
 def test_same_card_would_win_both_reserves_instant():
     result = recommend(_catalog(), _context(category="dining"))
-    assert _winner(result, "instant_savings")["card_id"] == "card_b"
+    instant = _winner(result, "instant_savings")
+    long_term = _winner(result, "long_term_usage")
+    assert instant["card_id"] == "card_b"
     assert _eval(result, "card_b")["immediate_value_usd"] == "25.00"
-    assert _winner(result, "long_term_usage")["card_id"] == "card_a"
-    assert _winner(result, "instant_savings")["card_id"] != _winner(
-        result, "long_term_usage"
-    )["card_id"]
+    assert long_term["card_id"] == "card_c"
+    assert instant["card_id"] != long_term["card_id"]
 
 
 def test_points_convert_with_labeled_point_value():
@@ -140,3 +144,66 @@ def test_two_recommendations_and_five_evaluations():
     }
     for row in result.recommendations:
         assert any(ev["id"] == row["evaluation_id"] for ev in result.evaluations)
+
+
+REAL = ROOT / "backend" / "data" / "cards.json"
+
+
+def _ids(result) -> tuple:
+    return tuple(row["card_id"] for row in result.recommendations)
+
+
+def test_empty_slot_when_a_pool_has_no_card():
+    catalog = _catalog()
+    cash_cards = {
+        card.id: card
+        for card in catalog.ordered_cards()
+        if card.reward_currency == "cash_back"
+    }
+    points_cards = {
+        card.id: card
+        for card in catalog.ordered_cards()
+        if card.reward_currency == "points"
+    }
+    cash_result = recommend(Catalog(version=catalog.version, cards=cash_cards), _context())
+    points_result = recommend(
+        Catalog(version=catalog.version, cards=points_cards), _context()
+    )
+    assert _winner(cash_result, "instant_savings")["card_id"] == "card_a"
+    empty_long = _winner(cash_result, "long_term_usage")
+    assert empty_long["card_id"] is None
+    assert empty_long["reason"] == "No percentage rewards card qualifies for this spend."
+    empty_instant = _winner(points_result, "instant_savings")
+    assert empty_instant["card_id"] is None
+    assert empty_instant["reason"] == "No cash-back card qualifies for this spend."
+    assert _winner(points_result, "long_term_usage")["card_id"] == "card_c"
+
+
+def test_spend_profiles_change_winners():
+    catalog = load_catalog(REAL)
+    by_id = {card.id: card for card in catalog.ordered_cards()}
+    profiles = [
+        _context(category="online_retail", merchant="Shop", amount_usd=Decimal("100")),
+        _context(category="dining", merchant="Cafe", amount_usd=Decimal("80")),
+        _context(category="grocery", merchant="Market", amount_usd=Decimal("120")),
+        _context(category="grocery", merchant="Market", amount_usd=Decimal("40000")),
+    ]
+    results = [recommend(catalog, context) for context in profiles]
+    pairs = [_ids(result) for result in results]
+    assert len(set(pairs)) >= 3
+    assert pairs[2] != pairs[3]
+    for result in results:
+        instant = _winner(result, "instant_savings")
+        long_term = _winner(result, "long_term_usage")
+        assert instant["card_id"] and long_term["card_id"]
+        assert instant["card_id"] != long_term["card_id"]
+        assert by_id[instant["card_id"]].reward_currency == "cash_back"
+        assert instant["headline"].startswith("$")
+        assert by_id[long_term["card_id"]].reward_currency != "cash_back"
+        assert long_term["headline"].endswith("% rewards")
+    assert _winner(results[0], "instant_savings")["card_id"] == "citi_double_cash"
+    assert _winner(results[0], "long_term_usage")["headline"] == "1.00% rewards"
+    assert _winner(results[1], "instant_savings")["card_id"] == "chase_freedom_unlimited"
+    assert _winner(results[1], "long_term_usage")["headline"] == "3.00% rewards"
+    assert _winner(results[2], "instant_savings")["card_id"] == "amex_blue_cash_preferred"
+    assert _winner(results[3], "instant_savings")["card_id"] == "citi_double_cash"
