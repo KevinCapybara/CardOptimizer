@@ -1,6 +1,6 @@
 # CardOptimizer
 
-CardOptimizer recommends two of the five catalog cards for the purchase visible in Chrome. The screenshot and both model requests stay on your computer.
+Built for the Berkeley AI Builders Hackathon, CardOptimizer recommends two of the five catalog cards for the purchase visible in Chrome. The screenshot and both model requests stay on your computer.
 
 1. Open Ollama. The default installed models are `qwen3-vl:2b-instruct` for vision and `qwen3:4b-instruct` for card selection. If your local tags differ, copy `.env.example` to `.env` and update the model names.
 2. With Python 3.11 or later installed, run `.\scripts\start-backend.ps1` in PowerShell and leave it open. Chrome connects to the backend at `http://127.0.0.1:8765`. Setup requires no API token.
