@@ -1,6 +1,6 @@
 # CardOptimizer
 
-Built for the Berkeley AI Builders Hackathon, CardOptimizer recommends two of the five catalog cards for the purchase visible in Chrome. The screenshot and both model requests stay on your computer.
+Built for the Berkeley AI Builders Hackathon (and created with Qoder), CardOptimizer recommends two of the five catalog cards for the purchase visible in Chrome. The screenshot and both model requests stay on your computer.
 
 ## Setup
 
